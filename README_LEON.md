@@ -258,43 +258,7 @@ plages horaires, aux événements et surtout aux commentaires. Le CSV reprend
 
 ## 11. Feuille de route
 
-Ces éléments sont prévus, sans être nécessairement déjà développés :
-
-### Import assisté
-
-- ancien Excel/CSV ;
-- correspondance des colonnes ;
-- prévisualisation ;
-- distinction données certaines, reconstituées et incomplètes ;
-- détection des lignes ambiguës ;
-- confirmation avant écriture ;
-- prévention des doublons ;
-- écriture via le modèle normal de l’application.
-
-### Assistant de première utilisation
-
-Journées types, planning principal, éventuels plannings secondaires, objectif, report de départ et import historique.
-
-### Notifications paramétrables
-
-Vers 19 h, si une journée commencée est encore ouverte : actions envisagées « Je suis partie » et « Normal, j’y suis encore ». Ne pas harceler lorsque l’utilisatrice travaille réellement tard.
-
-### Année N+1
-
-Préparer un contenu administratif compréhensible à partir du bilan et des projections, sans recopier manuellement les chiffres. Séparer calcul, préparation du document et envoi. Le cahier des charges précis du mail N+1 reste à définir.
-
-### Documents administratifs
-
-Demandes de congés, récupérations, report N/N+1 et documents fondés sur les données déjà présentes. Ils restent modifiables et vérifiables avant utilisation.
-
-### Export et sauvegarde
-
-- export : CSV/Excel, journées, semaines, événements, remarques et synthèses ;
-- sauvegarde : état restaurable complet pour changement ou perte de téléphone.
-
-### PWA mobile
-
-Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, saisie rapide et comportement fiable après mise à jour.
+Depuis le 14 décembre 2026, lire et actualiser [ROADMAP.md](ROADMAP.md) avec cette passation. Pour reprendre le projet, vérifier la révision de main avant de travailler depuis une branche documentaire. Les archives de code ne remplacent pas les sauvegardes des données locales.
 
 ## 12. Anomalies et travaux en cours
 
