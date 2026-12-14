@@ -1,0 +1,52 @@
+# Mes heures — feuille de route du 14 décembre 2026
+
+Lire aussi [la passation](README_LEON.md), notamment les règles de calcul et les anomalies du chapitre 12.
+
+## Suivi des décisions
+
+- [x] Conserver la semaine rattachée au lundi et distinguer le prévu, le réel et le solde de départ.
+- [x] Afficher six mois glissants dans le planning courant (core.js et ui.js).
+- [x] Extraire les pistes du chapitre 11 dans ce fichier.
+- [ ] Vérifier sur une copie de données les anciennes saisies de la semaine 36 avant toute correction. Intervention suspendue dans l’attente d’un cas vérifiable.
+- [ ] Tester sur téléphone les exports et une restauration complète avec des données fictives. Les sources seules ne contiennent pas les heures saisies.
+- [ ] À chaque livraison, consigner la révision, le résultat des tests et vérifier la sauvegarde des sources sur le Drive privé.
+
+## Pistes et périmètre à vérifier
+
+Les éléments suivants reprennent le chapitre 11 historique. Vérifier les fonctions déjà disponibles avant de planifier les compléments. Aucun ordre de priorité fixé.
+
+### Import assisté
+
+- ancien Excel/CSV ;
+- correspondance des colonnes ;
+- prévisualisation ;
+- distinction données certaines, reconstituées et incomplètes ;
+- détection des lignes ambiguës ;
+- confirmation avant écriture ;
+- prévention des doublons ;
+- écriture via le modèle normal de l’application.
+
+### Assistant de première utilisation
+
+Journées types, planning principal, éventuels plannings secondaires, objectif, report de départ et import historique.
+
+### Notifications paramétrables
+
+Vers 19 h, si une journée commencée est encore ouverte : actions envisagées « Je suis partie » et « Normal, j’y suis encore ». Ne pas harceler lorsque l’utilisatrice travaille réellement tard.
+
+### Année N+1
+
+Préparer un contenu administratif compréhensible à partir du bilan et des projections, sans recopier manuellement les chiffres. Séparer calcul, préparation du document et envoi. Le cahier des charges précis du mail N+1 reste à définir.
+
+### Documents administratifs
+
+Demandes de congés, récupérations, report N/N+1 et documents fondés sur les données déjà présentes. Ils restent modifiables et vérifiables avant utilisation.
+
+### Export et sauvegarde
+
+- export : CSV/Excel, journées, semaines, événements, remarques et synthèses ;
+- sauvegarde : état restaurable complet pour changement ou perte de téléphone.
+
+### PWA mobile
+
+Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, saisie rapide et comportement fiable après mise à jour.
