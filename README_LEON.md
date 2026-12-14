@@ -350,3 +350,7 @@ Après chaque publication, mettre à jour cette section si les identifiants de c
 Laurie autorise Léon à créer, modifier, committer et pousser `README_LEON.md` sans demander un accord explicite supplémentaire lorsque cela sert uniquement à conserver une nouvelle règle, décision, contrainte, anomalie ou information de passation liée à **Mes heures**.
 
 Cette autorisation ne vaut pas automatiquement pour des modifications fonctionnelles ou architecturales de l’application sans rapport nécessaire avec la mise à jour documentaire.
+
+## Revue à quatre rôles du 14 décembre 2026
+
+Lire [AGENTS.md](AGENTS.md) avant de modifier le projet. Les quatre profils sont dans .codex/agents. Le responsable rassemble les preuves sans demander à la personne utilisatrice de tenir le rapport. Le contrôle local ne vaut pas validation Windows ou mobile.

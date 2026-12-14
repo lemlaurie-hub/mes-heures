@@ -50,3 +50,9 @@ Demandes de congés, récupérations, report N/N+1 et documents fondés sur les 
 ### PWA mobile
 
 Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, saisie rapide et comportement fiable après mise à jour.
+
+## Contrôle des livraisons du 14 décembre 2026
+
+- [x] Préparer quatre profils et un contrôle local de complétude.
+- [ ] Appliquer les quatre missions à la prochaine évolution et conserver les résultats.
+- [ ] Étudier séparément le déclenchement dans GitHub Actions et les règles de fusion.
