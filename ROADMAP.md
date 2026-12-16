@@ -72,3 +72,14 @@ Le Planning et le détail de projection utilisent le total progressif. Les plage
 
 Tests Node réussis avec formulaires simulés, dont OFF, conservation des saisies, date future, sauvegarde commune et estimation de 26 h à 27 h. Chromium indisponible localement.
 - [ ] Vérifier visuellement sur mobile la carte et la fenêtre de semaine après actualisation.
+
+
+## 16 décembre 2026 — Revue après publication de la V71
+
+Contrôle défavorable sur 5fb8715. Voir qualite/revues/v71.md. Les sept fichiers modifiés ont été récupérés à l’identique depuis GitHub. Les essais ne touchent aucune donnée réelle.
+
+- [ ] Actualiser uniquement les horaires suggérés même avec une seconde plage vide. OFF conserve encore 570 minutes dans ce cas.
+- [ ] Éviter que la simple sauvegarde d’une remarque dans Historique valide la fin suggérée d’une plage ouverte.
+- [ ] Vérifier séparément les jours passés sans pointage dans le solde sans référence et les événements en attente dans la projection annuelle, son détail et le PDF. Origine des écarts à établir.
+- [ ] Rectifier le commentaire sur les pauses explicites, découper les fonctions compactes et documenter la différence entre zéro et absence de durée.
+- [ ] Refaire les contrôles avant toute nouvelle publication.
