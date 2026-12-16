@@ -57,7 +57,8 @@ Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, 
 
 ## 16 décembre 2026 — Édition de la semaine courante
 
-- [ ] Tester le passage entre deux types de journée puis OFF. Remplacer les propositions héritées, préserver les pointages et les pauses personnalisées. Vérifier après réouverture.
-- [ ] Aujourd’hui : enregistrer ensemble pause et remarque, tester les deux ordres, sans rendre explicite une pause héritée inchangée.
-- [ ] Récent : permettre la modification du prévu sur un jour futur de la semaine sans créer de pointage.
-- [ ] Planning : comparer le total et le détail de la semaine courante après changement de type et après modification du réel. OFF a bien été reflété. Clarifier le total attendu avec Laurie.
+- [ ] Tester le passage entre deux types de journée puis OFF. Remplacer les propositions héritées, préserver les pointages et les pauses personnalisées. Vérifier après réouverture. En OFF, la pause est bien passée à zéro dans le cas signalé. Contrôler aussi les pauses entre deux types travaillés.
+- [ ] Aujourd’hui : utiliser un bouton unique Enregistrer pour sauvegarder ensemble pause et remarque, tester les deux ordres, sans rendre explicite une pause héritée inchangée.
+- [ ] Récent : afficher Modifier pour ajuster le prévu sur un jour futur de la semaine sans créer de pointage.
+- [ ] Planning : comparer le total et le détail de la semaine courante après changement de type et après modification du réel. OFF a bien été reflété. Remplacer progressivement le prévu par le réel terminé. Tester 26 h prévues dont 9 h remplacées par 10 h réelles, soit 27 h estimées. Vérifier aussi un réel inférieur, un réel nul validé et une journée ouverte sans double comptage.
+- [ ] Évaluer l’affichage du prévu en secondaire en cas d’écart, sans alourdir la vue mobile.
