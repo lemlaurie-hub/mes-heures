@@ -53,12 +53,22 @@ Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, 
 
 ## 16 décembre 2026 — Horaires préremplis sur une journée OFF
 
-- [ ] Corriger le passage en OFF dans actual-day.js. Distinguer horaires suggérés et saisies réelles, conserver les pointages volontaires, tester le solde et l’historique. Ne pas corriger les anciennes dates sans confirmation.
+- [x] Corriger le passage en OFF dans actual-day.js. Distinguer horaires suggérés et saisies réelles, conserver les pointages volontaires, tester le solde et l’historique. Ne pas corriger les anciennes dates sans confirmation.
 
 ## 16 décembre 2026 — Édition de la semaine courante
 
-- [ ] Tester le passage entre deux types de journée puis OFF. Remplacer les propositions héritées, préserver les pointages et les pauses personnalisées. Vérifier après réouverture. En OFF, la pause est bien passée à zéro dans le cas signalé. Contrôler aussi les pauses entre deux types travaillés.
-- [ ] Aujourd’hui : utiliser un bouton unique Enregistrer pour sauvegarder ensemble pause et remarque, tester les deux ordres, sans rendre explicite une pause héritée inchangée.
-- [ ] Récent : afficher Modifier pour ajuster le prévu sur un jour futur de la semaine sans créer de pointage.
-- [ ] Planning : comparer le total et le détail de la semaine courante après changement de type et après modification du réel. OFF a bien été reflété. Remplacer progressivement le prévu par le réel terminé. Tester 26 h prévues dont 9 h remplacées par 10 h réelles, soit 27 h estimées. Vérifier aussi un réel inférieur, un réel nul validé et une journée ouverte sans double comptage.
-- [ ] Évaluer l’affichage du prévu en secondaire en cas d’écart, sans alourdir la vue mobile.
+- [x] Tester le passage entre deux types de journée puis OFF. Remplacer les propositions héritées, préserver les pointages et les pauses personnalisées. Vérifier après réouverture. En OFF, la pause est bien passée à zéro dans le cas signalé. Contrôler aussi les pauses entre deux types travaillés.
+- [x] Aujourd’hui : utiliser un bouton unique Enregistrer pour sauvegarder ensemble pause et remarque, tester les deux ordres, sans rendre explicite une pause héritée inchangée.
+- [x] Récent : afficher Modifier pour ajuster le prévu sur un jour futur de la semaine sans créer de pointage.
+- [x] Planning : comparer le total et le détail de la semaine courante après changement de type et après modification du réel. OFF a bien été reflété. Remplacer progressivement le prévu par le réel terminé. Tester 26 h prévues dont 9 h remplacées par 10 h réelles, soit 27 h estimées. Vérifier aussi un réel inférieur, un réel nul validé et une journée ouverte sans double comptage.
+- [x] Afficher le prévu en secondaire en cas d’écart.
+
+
+## 16 décembre 2026 — v71 sur main, commit 5fb8715
+
+Les horaires proposés suivent le type de journée et s’effacent en OFF. Les heures saisies ou déjà pointées et les pauses personnalisées sont conservées. Aucune réécriture rétroactive. Le bouton Enregistrer d’Aujourd’hui sauvegarde la pause et la remarque ensemble. Modifier dans Récent permet de changer le prévu futur sans pointage.
+
+Le Planning et le détail de projection utilisent le total progressif. Les plages ouvertes et les journées à compléter gardent le prévu dans l’estimation. Le détail de semaine indique l’écart quand le total diffère. Le solde réel reste indépendant.
+
+Tests Node réussis avec formulaires simulés, dont OFF, conservation des saisies, date future, sauvegarde commune et estimation de 26 h à 27 h. Chromium indisponible localement.
+- [ ] Vérifier visuellement sur mobile la carte et la fenêtre de semaine après actualisation.

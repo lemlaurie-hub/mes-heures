@@ -187,7 +187,8 @@ Dans le calendrier annuel, le clic sur une semaine dépend de sa position dans l
 
 - semaine terminée : afficher le réel des sept journées et permettre leur correction ;
 - journée normalement travaillée sans donnée réelle : la signaler en rouge « À compléter » ;
-- semaine courante ou future : afficher le planning prévu et ses outils de planification ;
+- semaine courante avec estimation progressive et outils de planification
+- semaine future avec prévu et outils de planification
 - semaine historique uniquement consolidée : permettre la ressaisie progressive de ses journées, tout en gardant le total consolidé comme référence jusqu’à validation explicite.
 
 À l’ouverture sur l’année courante, le calendrier commence au mois en cours et
@@ -353,7 +354,7 @@ Cette autorisation ne vaut pas automatiquement pour des modifications fonctionne
 
 ## 16 décembre 2026 — Horaires préremplis sur une journée OFF
 
-Sur main ee60dbc0, reproduction avec formulaire simulé et sans pointage préalable. Choisir OFF après préremplissage 09 h–18 h 30 conserve les horaires, met la pause à zéro puis enregistre 570 minutes réelles. Deux champs horaires vides et OFF donnent « Validée » sans durée réelle. Ne pas supprimer automatiquement les pointages existants ou saisis manuellement. Aucun correctif déployé.
+Sur main ee60dbc0, reproduction avec formulaire simulé et sans pointage préalable. Choisir OFF après préremplissage 09 h–18 h 30 conserve les horaires, met la pause à zéro puis enregistre 570 minutes réelles. Deux champs horaires vides et OFF donnent « Validée » sans durée réelle. Ne pas supprimer automatiquement les pointages existants ou saisis manuellement. Diagnostic avant la v71.
 
 ## 16 décembre 2026 — Édition de la semaine courante
 
@@ -364,4 +365,14 @@ Décisions validées
 - Récent propose Modifier aussi pour les jours futurs de la semaine, uniquement sur le prévu.
 - Dans Planning, chaque journée terminée remplace son prévu par le réel dans le total courant, sans double comptage. Conserver le prévu pour comparaison.
 
-Proposition à tester pour limiter l’encombrement : afficher le prévu en secondaire uniquement en cas d’écart. Garder provisoirement le prévu pour une journée en cours sans créer de pointage.
+Choix en v71 pour limiter l’encombrement — afficher le prévu en secondaire uniquement en cas d’écart. Garder provisoirement le prévu pour une journée en cours sans créer de pointage.
+
+
+## 16 décembre 2026 — v71 sur main, commit 5fb8715
+
+Les horaires proposés suivent le type de journée et s’effacent en OFF. Les heures saisies ou déjà pointées et les pauses personnalisées sont conservées. Aucune réécriture rétroactive. Le bouton Enregistrer d’Aujourd’hui sauvegarde la pause et la remarque ensemble. Modifier dans Récent permet de changer le prévu futur sans pointage.
+
+Le Planning et le détail de projection utilisent le total progressif. Les plages ouvertes et les journées à compléter gardent le prévu dans l’estimation. Le détail de semaine indique l’écart quand le total diffère. Le solde réel reste indépendant.
+
+Tests Node réussis avec formulaires simulés, dont OFF, conservation des saisies, date future, sauvegarde commune et estimation de 26 h à 27 h. Chromium indisponible localement.
+- [ ] Vérifier visuellement sur mobile la carte et la fenêtre de semaine après actualisation.
