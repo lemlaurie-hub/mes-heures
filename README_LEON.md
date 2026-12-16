@@ -354,3 +354,7 @@ Cette autorisation ne vaut pas automatiquement pour des modifications fonctionne
 ## 16 décembre 2026 — Horaires préremplis sur une journée OFF
 
 Sur main ee60dbc0, reproduction avec formulaire simulé et sans pointage préalable. Choisir OFF après préremplissage 09 h–18 h 30 conserve les horaires, met la pause à zéro puis enregistre 570 minutes réelles. Deux champs horaires vides et OFF donnent « Validée » sans durée réelle. Ne pas supprimer automatiquement les pointages existants ou saisis manuellement. Aucun correctif déployé.
+
+## 16 décembre 2026 — Édition de la semaine courante
+
+Le passage en OFF a déjà été corrigé manuellement par l’utilisatrice pour des dates précédentes. Ne pas effacer de pointages en masse. Sur main ee60dbc0, actual-day.js remplit les heures seulement si les deux champs sont vides et réinitialise la pause au changement de type. Un écart de pause est signalé, parcours exact à reproduire. Dans ui.js, Aujourd’hui enregistre séparément pause et remarque puis reconstruit l’écran, perdant la saisie non enregistrée. Récent masque Modifier dans le futur alors que l’éditeur permet une date future sans créer du réel. Dans domain.js, weekInfo utilise weekForecast pour le prévu. Clarifier si le décalage observé concerne le type prévu ou les heures pointées avant de modifier ce calcul.
