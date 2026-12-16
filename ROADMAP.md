@@ -54,3 +54,10 @@ Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, 
 ## 16 décembre 2026 — Horaires préremplis sur une journée OFF
 
 - [ ] Corriger le passage en OFF dans actual-day.js. Distinguer horaires suggérés et saisies réelles, conserver les pointages volontaires, tester le solde et l’historique. Ne pas corriger les anciennes dates sans confirmation.
+
+## 16 décembre 2026 — Édition de la semaine courante
+
+- [ ] Tester le passage entre deux types de journée puis OFF. Remplacer les propositions héritées, préserver les pointages et les pauses personnalisées. Vérifier après réouverture.
+- [ ] Aujourd’hui : enregistrer ensemble pause et remarque, tester les deux ordres, sans rendre explicite une pause héritée inchangée.
+- [ ] Récent : permettre la modification du prévu sur un jour futur de la semaine sans créer de pointage.
+- [ ] Planning : comparer le total et le détail de la semaine courante après changement de type et après modification du réel. OFF a bien été reflété. Clarifier le total attendu avec Laurie.
