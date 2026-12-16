@@ -50,3 +50,7 @@ Demandes de congés, récupérations, report N/N+1 et documents fondés sur les 
 ### PWA mobile
 
 Accès direct depuis l’écran du téléphone, navigation basse, gros boutons, saisie rapide et comportement fiable après mise à jour.
+
+## 16 décembre 2026 — Horaires préremplis sur une journée OFF
+
+- [ ] Corriger le passage en OFF dans actual-day.js. Distinguer horaires suggérés et saisies réelles, conserver les pointages volontaires, tester le solde et l’historique. Ne pas corriger les anciennes dates sans confirmation.
