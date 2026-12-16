@@ -64,7 +64,7 @@ function app(state){
 function loadConsumers(MH){
   const context=MH.__testContext;
   const uiSource=fs.readFileSync(path.join(ROOT,'ui.js'),'utf8')
-    .replace('MH.ui={toast,','MH.ui={__dayHistoryItem:dayHistoryItem,__weekHistoryItem:weekHistoryItem,__weekDialogContent:weekDialogContent,__referenceWeekContent:referenceWeekContent,__historyWeeks:historyWeeks,__historyYears:historyYears,__infoButton:infoButton,__planCard:planCard,toast,');
+    .replace('MH.ui={toast,','MH.ui={saveToday,__dayHistoryItem:dayHistoryItem,__weekHistoryItem:weekHistoryItem,__weekDialogContent:weekDialogContent,__referenceWeekContent:referenceWeekContent,__historyWeeks:historyWeeks,__historyYears:historyYears,__infoButton:infoButton,__planCard:planCard,toast,');
   vm.runInContext(uiSource,context,{filename:'ui.js'});
   const exportSource=fs.readFileSync(path.join(ROOT,'v17.js'),'utf8')
     .replace('MH.exports={exportCsv,','MH.exports={__dayRow:dayRow,__weekSummary:weekSummary,exportCsv,');
@@ -477,4 +477,86 @@ assert.match(fs.readFileSync(path.join(ROOT,'ui.js'),'utf8'),/appliquer aussi ce
   assert.equal(D.weekAccounted('2026-09-07'),3000,'un arrêt doit retenir les heures qui étaient prévues');
 }
 
+// Semaine en cours : le prévu reste consultable après la clôture.
+{
+  const state=baseState(),ws='2026-09-14',tuesday='2026-09-15';
+  state.config.dayOverridesV32[ws]={dayTypeId:'repos',part:'full'};
+  state.days[tuesday]=completeDay('08:00','18:30');
+  state.days['2026-09-16']=completeDay('08:50',null);
+  const mh=app(state),{core:C,domain:D}=mh;
+  loadConsumers(mh);
+  assert.equal(D.weekInfo(ws).forecast,26*60);
+  assert.equal(D.weekInfo(ws).minutes,27*60);
+  assert.match(mh.ui.__weekDialogContent(ws),/27h00 estimées/);
+  assert.match(mh.ui.__dayHistoryItem('2026-09-20'),/edit-actual/);
+  C.state.days[tuesday]=completeDay('10:00','18:30');
+  assert.equal(D.weekInfo(ws).minutes,25*60);
+  C.state.days[tuesday]=completeDay('09:00','09:30');
+  assert.equal(D.weekInfo(ws).minutes,17*60);
+  const fields={'#todayNote':{value:'Réunion'},'#todayPause':{value:'0'}};
+  mh.__testContext.document.querySelector=id=>fields[id];
+  mh.ui.saveToday();
+  assert.notEqual(C.dayObj().pauseExplicit,true);
+  fields['#todayPause'].value='45';
+  fields['#todayNote'].value='Sortie';
+  mh.ui.saveToday();
+  const saved=JSON.parse(mh.__testContext.localStorage.getItem('mes-heures-data-v8')).days[C.dateKey()];
+  assert.equal(saved.note,'Sortie');
+  assert.equal(saved.pauseMinutes,45);
+  assert.equal(saved.pauseExplicit,true);
+}
+
+// Simuler les événements de l’éditeur sans dépendance de navigateur.
+{
+  const state=baseState(),mh=app(state),ctx=mh.__testContext,events={};
+  const {core:C,domain:D}=mh;
+  C.state.config.dayTypes.push({id:'court',start:'10:00',end:'16:00',pause:15,minutes:345});
+  const fields={},line={querySelector:id=>fields[id]};
+  Object.assign(ctx.document,{
+    readyState:'complete',
+    addEventListener:(name,fn)=>events[name]=fn,
+    querySelector:id=>fields[id],
+    querySelectorAll:id=>id.endsWith('.segment-line')?[line]:id.endsWith(' input')?[]:[fields[id.split(' ').pop()]],
+    body:{insertAdjacentHTML(){}}
+  });
+  vm.runInContext(actualDaySource,ctx);
+  function open(k){
+    const m=mh.actualDay.editModel(k);
+    fields['#actualDialog']={showModal(){},close(){},remove(){}};
+    for(const [id,value] of Object.entries({actualDate:k,actualPause:m.pause,actualNote:'',actualEventType:'',actualDayType:m.dayTypeId})){
+      fields['#'+id]={id,value,dataset:{},closest:()=>true};
+    }
+    for(const key of ['start','end'])fields['.actual-'+key]={value:m.segments[0]?.[key]||'',dataset:{}};
+    mh.actualDay.open(k);
+  }
+  function change(value){
+    const target=fields['#actualDayType'];
+    target.value=value;
+    events.change({target});
+  }
+  function save(){
+    events.click({target:{closest:()=>({dataset:{actualAction:'save'}})},preventDefault(){},stopImmediatePropagation(){}});
+  }
+  const mon='2026-09-14';
+  open(mon);
+  change('court');
+  assert.equal(fields['.actual-start'].value,'10:00');
+  assert.equal(fields['.actual-end'].value,'16:00');
+  assert.equal(fields['#actualPause'].value,15);
+  change('repos');
+  save();
+  assert.equal(D.actualDayState(mon).code,'validated-zero');
+  assert.equal(mh.actualDay.editModel(mon).segments.length,0);
+  const tue='2026-09-15';
+  C.state.days[tue]={...completeDay('09:00','18:30',45),pauseExplicit:true};
+  open(tue);
+  change('repos');
+  save();
+  assert.equal(D.actualWorked(tue),525);
+  open('2026-09-20');
+  change('court');
+  save();
+  assert.equal(D.forecastMinutes('2026-09-20'),345);
+  assert.equal(C.state.days['2026-09-20'],undefined);
+}
 console.log('Régressions Mes heures : OK');

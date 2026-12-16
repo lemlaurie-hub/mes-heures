@@ -10,10 +10,7 @@ window.MH = window.MH || {};
     const today=C.dateKey(), current=C.weekStart(today);
     const hist=(S().historicalWeeks||[]).find(w=>w.weekStart===ws);
     if(hist)return Number(hist.workedMinutes||0);
-    if(ws===current){
-      const elapsed=C.weekDays(ws).filter(k=>k<=today).reduce((n,k)=>n+D.dayExpectation(k,true).retainedForecast,0);
-      return D.weekAccounted(ws)+Math.max(0,weekForecast(ws)-elapsed);
-    }
+    if(ws===current)return D.weekInfo(ws).minutes;
     if(ws<current)return D.weekAccounted(ws);
     return weekForecast(ws);
   }

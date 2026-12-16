@@ -43,6 +43,17 @@ window.MH = window.MH || {};
    */
   function weekFullyOnLeave(ws,pending=false){const workedDays=C.weekDays(ws).filter(k=>baseDay(k).minutes>0);return workedDays.length>0&&workedDays.every(k=>eventsFor(k,pending).some(e=>(e.status==='validated'||pending&&e.status==='pending')&&(e.part||'full')==='full'&&e.type==='Congé'))}
   function weekForecast(ws,pending=false){ws=C.weekStart(ws);if(weekFullyOnLeave(ws,pending))return weeklyObjective(ws);return C.weekDays(ws).reduce((n,k)=>n+forecastMinutes(k,pending),0)}
+  // Un pointage fermé remplace le prévu une fois. Une plage encore
+  // ouverte ou manquante reste prévisionnelle et ne crée aucun réel.
+  function completedMinutes(k){
+    if(k>C.dateKey()||C.openSegment(S().days[k]))return null;
+    if(actualWorked(k)==null&&!(Number(S().days[k]?.retainedMinutes)>0))return null;
+    return accountedMinutes(k);
+  }
+  function rollingWeek(ws,pending=false){
+    if(weekFullyOnLeave(ws,pending))return weeklyObjective(ws);
+    return C.weekDays(ws).reduce((sum,k)=>sum+(completedMinutes(k)??forecastMinutes(k,pending)),0);
+  }
   function calculatedWeekAccounted(ws){ws=C.weekStart(ws);if(weekFullyOnLeave(ws))return weeklyObjective(ws);return C.weekDays(ws).reduce((n,k)=>n+accountedMinutes(k),0)}
   function weekAccounted(ws=C.weekStart()){ws=C.weekStart(ws);const hist=(S().historicalWeeks||[]).find(w=>C.weekStart(w.weekStart)===ws);if(hist)return Number(hist.workedMinutes||0);return calculatedWeekAccounted(ws)}
   function weekActualWorked(ws=C.weekStart()){return C.weekDays(ws).reduce((n,k)=>{const w=actualWorked(k);return n+(w==null?0:w)},0)}
@@ -71,7 +82,7 @@ window.MH = window.MH || {};
   function currentBalance(k=C.dateKey()){const ref=reference();if(ref)return balanceFromReference(k);return legacyHistoricalCarryBefore(C.weekStart(k))+currentWeekDelta(k)}
   function projectedWeekEndBalance(k=C.dateKey()){return currentBalance(k)}
   function annualObjective(y){return C.mondays(y).reduce((n,ws)=>n+weeklyObjective(ws),0)}
-  function annualProjection(y){const today=C.dateKey(),hist=new Map((S().historicalWeeks||[]).map(w=>[w.weekStart,w]));let n=0;for(const ws of C.mondays(y)){const h=hist.get(ws);if(h){n+=Number(h.workedMinutes||0);continue}if(ws===C.weekStart(today)){if(weekFullyOnLeave(ws)){n+=weekForecast(ws);continue}n+=weekAccounted(ws)+Math.max(0,weekForecast(ws)-C.weekDays(ws).filter(k=>k<=today).reduce((s,k)=>s+forecastMinutes(k),0));continue}if(ws<C.weekStart(today)){n+=weekAccounted(ws);continue}n+=weekForecast(ws)}return Math.round(n)}
+  function annualProjection(y){const today=C.dateKey(),hist=new Map((S().historicalWeeks||[]).map(w=>[w.weekStart,w]));let n=0;for(const ws of C.mondays(y)){const h=hist.get(ws);if(h){n+=Number(h.workedMinutes||0);continue}if(ws===C.weekStart(today)){n+=rollingWeek(ws);continue}if(ws<C.weekStart(today)){n+=weekAccounted(ws);continue}n+=weekForecast(ws)}return Math.round(n)}
   function projectedClosingAtYear(y){const ref=annualReference(y);if(ref){const today=C.dateKey(),last=C.weekDays(C.mondays(y).at(-1))[6];if(today>last)return balanceFromReference(last);let balance=currentBalance(),current=C.weekStart(today);for(const ws of C.mondays(y))if(ws>=current)balance+=weekForecast(ws)-weeklyObjective(ws);return Math.round(balance)}const opening=openingAtYear(y);return opening==null?null:Math.round(opening+annualProjection(y)-annualObjective(y))}
   function openingAtYear(y){const currentYear=Number(C.dateKey().slice(0,4));if(y>currentYear)return projectedClosingAtYear(y-1);const ref=reference(),first=C.firstMonday(y);if(ref&&ref.date>=first)return null;return historicalCarryBefore(first)}
   function annualRealized(y){const today=C.dateKey(),hist=new Map((S().historicalWeeks||[]).map(w=>[w.weekStart,w]));let n=0;for(const ws of C.mondays(y)){if(ws>C.weekStart(today))break;const h=hist.get(ws);if(h)n+=Number(h.workedMinutes||0);else n+=weekAccounted(ws)}return Math.round(n)}
@@ -115,7 +126,7 @@ window.MH = window.MH || {};
     }
     return{code:'actual',label:'Données réelles complètes'};
   }
-  function weekInfo(ws){const codes=new Set(),events=[],hols=[],overrides=[],days=[];let pending=false;for(const k of C.weekDays(ws)){const p=activePlan(k);if(p)codes.add(p.code||p.name);const ex=dayExpectation(k,true);for(const e of ex.events){if(e.automatic){if(!hols.includes(e.comment))hols.push(e.comment)}else{if(!events.includes(e.type))events.push(e.type);if(e.status==='pending')pending=true}}if(cfg().dayOverridesV32?.[k])overrides.push(k);days.push({k,plan:p,expectation:ex})}const principal=principalPlan()?.code||'',minutes=weekForecast(ws,true);return{ws,code:codes.size>1?'MIXTE':([...codes][0]||'—'),minutes,events,holidays:hols,overrides,pending,special:codes.size>1||events.length||hols.length||overrides.length||[...codes].some(c=>c!==principal),days}}
+  function weekInfo(ws){const codes=new Set(),events=[],hols=[],overrides=[],days=[];let pending=false;for(const k of C.weekDays(ws)){const p=activePlan(k);if(p)codes.add(p.code||p.name);const ex=dayExpectation(k,true);for(const e of ex.events){if(e.automatic){if(!hols.includes(e.comment))hols.push(e.comment)}else{if(!events.includes(e.type))events.push(e.type);if(e.status==='pending')pending=true}}if(cfg().dayOverridesV32?.[k])overrides.push(k);days.push({k,plan:p,expectation:ex})}const principal=principalPlan()?.code||'',forecast=weekForecast(ws,true),current=ws===C.weekStart(),minutes=current?rollingWeek(ws,true):forecast;if(current)for(const d of days)d.actual=completedMinutes(d.k);return{ws,forecast,current,code:codes.size>1?'MIXTE':([...codes][0]||'—'),minutes,events,holidays:hols,overrides,pending,special:codes.size>1||events.length||hols.length||overrides.length||[...codes].some(c=>c!==principal),days}}
   function assignPlanningRange(profileId,start,end,status='validated'){if(!start||!end||end<start)throw new Error('Période invalide');cfg().planningPeriods=Array.isArray(cfg().planningPeriods)?cfg().planningPeriods:[];const principal=principalPlan(),next=[];for(const p of cfg().planningPeriods){if(p.end<start||p.start>end){next.push(p);continue}if(p.start<start)next.push({...p,id:C.uid('per'),end:C.addDays(start,-1)});if(p.end>end)next.push({...p,id:C.uid('per'),start:C.addDays(end,1)})}if(profileId&&profileId!==principal?.id)next.push({id:C.uid('per'),profileId,start,end,status,createdAt:C.dateKey()});next.sort((a,b)=>a.start.localeCompare(b.start));const merged=[];for(const p of next){const prev=merged.at(-1);if(prev&&prev.profileId===p.profileId&&prev.status===p.status&&C.addDays(prev.end,1)===p.start)prev.end=p.end;else merged.push(p)}cfg().planningPeriods=merged;C.save();return merged}
   /**
    * Applique un planning à une semaine et retire uniquement les attributions
