@@ -19,9 +19,10 @@ assert.doesNotMatch(projectionSource,/nonZero\.map/,'les semaines sans écart ne
 assert.match(projectionSource,/referenceCoverage/,'le détail de projection doit respecter le solde de référence');
 assert.match(projectionSource,/déjà prise en compte/,'les semaines couvertes doivent être identifiées sans faux déficit');
 const RealDate=Date;
+let simulatedNow='2026-09-19T12:00:00Z';
 class FixedDate extends RealDate{
-  constructor(...args){super(...(args.length?args:['2026-09-19T12:00:00Z']))}
-  static now(){return new RealDate('2026-09-19T12:00:00Z').getTime()}
+  constructor(...args){super(...(args.length?args:[simulatedNow]))}
+  static now(){return new RealDate(simulatedNow).getTime()}
 }
 
 function baseState(){
@@ -558,5 +559,96 @@ assert.match(fs.readFileSync(path.join(ROOT,'ui.js'),'utf8'),/appliquer aussi ce
   save();
   assert.equal(D.forecastMinutes('2026-09-20'),345);
   assert.equal(C.state.days['2026-09-20'],undefined);
+}
+
+// S49 selon le calendrier de l'application, numéroté depuis le premier lundi.
+simulatedNow='2026-12-17T12:00:00Z';
+const monday='2026-12-07', thursday='2026-12-10';
+for(const withReference of [true,false]){
+  const state=baseState();
+  if(withReference){
+    state.balanceReferenceDate='2026-12-06';
+    state.balanceReferenceMinutes=0;
+  }
+  for(const date of [monday,'2026-12-08','2026-12-09']){
+    state.days[date]=completeDay('09:00','18:30');
+  }
+  state.days[thursday]=completeDay('09:00','19:30',90);
+  const mh=app(state),{core:C,domain:D}=mh;
+  loadConsumers(mh);
+  const detail=()=>mh.ui.__weekDialogContent(monday);
+  const summary=()=>mh.exports.__weekSummary(monday);
+  assert.equal(C.weekNumber(monday),49);
+  assert.equal(D.weekInfo(monday).minutes,2160);
+  assert.doesNotMatch(detail(),/journée.*rouge|restent à compléter/i);
+  assert.equal(summary().delta,60);
+  assert.equal(D.currentBalance(),60);
+  assert.equal(D.openingAtYear(2027),60);
+
+  const ctx=mh.__testContext;
+  let html='';
+  ctx.open=()=>({document:{open(){},close(){},write(value){html=value}}});
+  ctx.setTimeout=()=>{};
+  mh.ui.toast=()=>{};
+  if(withReference){
+    mh.exports.annualPdf(2026);
+    assert.ok(html.includes('Solde projeté au 31/12 : +1h00'));
+  }
+
+  C.state.days[thursday].segments.push({start:'20:00',end:null});
+  assert.equal(D.weekActualState(monday).code,'incomplete');
+  assert.equal(summary().delta,null);
+  assert.equal(D.currentBalance(),0);
+  assert.equal(D.openingAtYear(2027),0);
+  assert.match(detail(),/restent à compléter/);
+  delete C.state.days[thursday];
+  assert.equal(D.weekInfo(monday).minutes,1620);
+  assert.equal(D.projectedWeek(monday),null);
+  assert.equal(D.openingAtYear(2027),0);
+
+  C.state.days[thursday]={workedMinutes:0};
+  assert.equal(summary().delta,-480);
+  assert.equal(D.currentBalance(),-480);
+  C.state.historicalWeeks=[{weekStart:monday,workedMinutes:2250,targetMinutes:2100,deltaMinutes:150}];
+  assert.equal(D.weekInfo(monday).minutes,2250);
+  assert.equal(D.projectedWeek(monday),2250);
+
+  const future='2026-12-21';
+  C.state.config.futureEvents.push({type:'Récup',status:'pending',part:'full',start:future,end:future});
+  assert.equal(D.projectedWeek(future),2100);
+  assert.equal(D.weekInfo(future).minutes,1560);
+  assert.match(mh.exports.__dayRow(future).event,/en attente/);
+  ctx.addEventListener=()=>{};
+  vm.runInContext(projectionSource.replace('function inject()', 'MH.testRows=rowsFor; function inject()'),ctx);
+  assert.equal(mh.testRows(2026).find(row=>row.ws===future).projected,2100);
+}
+// Une journée OFF avant la référence ne doit pas réduire son solde.
+{
+  const state=baseState();
+  state.balanceReferenceDate='2026-12-15';
+  state.balanceReferenceMinutes=120;
+  state.config.dayOverridesV32['2026-12-14']={dayTypeId:'repos'};
+  state.days['2026-12-16']=completeDay('09:00','19:30');
+  const D=app(state).domain;
+  assert.equal(D.weekForecast('2026-12-14'),1560);
+  assert.equal(D.currentBalance(),180);
+  assert.equal(D.openingAtYear(2027),180);
+}
+// Exemple fictif : 38 h au planning et cinq journées de 10 h réellement effectuées.
+{
+  const state=baseState();
+  state.config.dayTypes.push({id:'court',code:'CRT',start:'09:00',end:'12:00',pause:0,minutes:180});
+  state.config.dayOverridesV32['2026-12-11']={dayTypeId:'court'};
+  for(let n=7;n<=11;n++){
+    const date='2026-12-'+String(n).padStart(2,'0');
+    state.days[date]=completeDay('08:00',n===10?'19:30':'18:30');
+    if(n===11)state.days[date].pauseExplicit=true;
+  }
+  const mh=app(state),D=mh.domain;
+  loadConsumers(mh);
+  assert.equal(D.weekInfo(monday).forecast,2280);
+  assert.equal(D.weekInfo(monday).minutes,3000);
+  assert.equal(mh.exports.__weekSummary(monday).worked,3000);
+  assert.match(mh.ui.__weekDialogContent(monday),/50h00/);
 }
 console.log('Régressions Mes heures : OK');

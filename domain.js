@@ -58,7 +58,7 @@ window.MH = window.MH || {};
   function weekAccounted(ws=C.weekStart()){ws=C.weekStart(ws);const hist=(S().historicalWeeks||[]).find(w=>C.weekStart(w.weekStart)===ws);if(hist)return Number(hist.workedMinutes||0);return calculatedWeekAccounted(ws)}
   function weekActualWorked(ws=C.weekStart()){return C.weekDays(ws).reduce((n,k)=>{const w=actualWorked(k);return n+(w==null?0:w)},0)}
   /** État d'une ressaisie progressive, sans remplacer le total consolidé. */
-  function weekReconstruction(ws){ws=C.weekStart(ws);const consolidated=(S().historicalWeeks||[]).find(w=>C.weekStart(w.weekStart)===ws);if(!consolidated)return null;const days=C.weekDays(ws),missing=days.filter(k=>{const x=dayExpectation(k),day=S().days[k],worked=actualWorked(k,day);return x.requiredWork>0&&worked==null&&Number(day?.retainedMinutes||0)<=0}),detailedMinutes=calculatedWeekAccounted(ws);return{weekStart:ws,consolidated,missing,detailedMinutes,differenceMinutes:detailedMinutes-Number(consolidated.workedMinutes||0),complete:missing.length===0,requiredDays:days.filter(k=>dayExpectation(k).requiredWork>0).length,completedRequiredDays:days.filter(k=>dayExpectation(k).requiredWork>0&&!missing.includes(k)).length}}
+  function weekReconstruction(ws){ws=C.weekStart(ws);const consolidated=(S().historicalWeeks||[]).find(w=>C.weekStart(w.weekStart)===ws);if(!consolidated)return null;const days=C.weekDays(ws),missing=days.filter(needsEntry),detailedMinutes=calculatedWeekAccounted(ws);return{weekStart:ws,consolidated,missing,detailedMinutes,differenceMinutes:detailedMinutes-Number(consolidated.workedMinutes||0),complete:missing.length===0,requiredDays:days.filter(k=>dayExpectation(k).requiredWork>0).length,completedRequiredDays:days.filter(k=>dayExpectation(k).requiredWork>0&&!missing.includes(k)).length}}
   /** Remplace explicitement une consolidation complète par ses journées réelles, en archivant l'ancien total. */
   function replaceConsolidatedWeek(ws){const reconstruction=weekReconstruction(ws);if(!reconstruction)throw new Error('Semaine consolidée introuvable');if(!reconstruction.complete)throw new Error('Toutes les journées attendues doivent être complétées');S().replacedHistoricalWeeks=Array.isArray(S().replacedHistoricalWeeks)?S().replacedHistoricalWeeks:[];S().replacedHistoricalWeeks.push({...C.clone(reconstruction.consolidated),replacedAt:C.dateKey(),replacementWorkedMinutes:reconstruction.detailedMinutes});S().historicalWeeks=(S().historicalWeeks||[]).filter(w=>C.weekStart(w.weekStart)!==reconstruction.weekStart);C.save();return reconstruction}
   function remainingThisWeek(k=C.dateKey()){return Math.max(0,weeklyObjective(k)-weekAccounted(C.weekStart(k)))}
@@ -75,15 +75,89 @@ window.MH = window.MH || {};
    * incomplète reste ignorée : ses heures absentes ne sont jamais inventées.
    */
   function legacyHistoricalCarryBefore(ws){let b=Number(S().initialBalanceMinutes||0);const hist=(S().historicalWeeks||[]).slice().sort((a,z)=>a.weekStart.localeCompare(z.weekStart));const histSet=new Set(hist.map(w=>C.weekStart(w.weekStart)));for(const w of hist)if(C.weekStart(w.weekStart)<ws)b+=Number(w.deltaMinutes||0);const actualWeeks=new Set([...Object.keys(S().days||{}).map(k=>C.weekStart(k)),...(S().replacedHistoricalWeeks||[]).map(w=>C.weekStart(w.weekStart))]);for(const aws of actualWeeks)if(aws<ws&&!histSet.has(aws)&&weekReadyForBalance(aws))b+=weekAccounted(aws)-weeklyObjective(aws);for(const a of(S().balanceAdjustments||[]))if(C.weekStart(a.weekStart)<ws&&!histSet.has(C.weekStart(a.weekStart)))b-=Number(a.minutes||0);return Math.round(b)}
-  function weekReadyForBalance(ws){return C.weekDays(ws).every(k=>{const x=dayExpectation(k),day=S().days[k],w=actualWorked(k,day);return x.requiredWork===0||w!=null||Number(day?.retainedMinutes||0)>0})}
-  function balanceFromReference(until){const ref=reference();if(!ref)return null;if(until<=ref.date)return ref.minutes;let b=ref.minutes;const hist=new Map((S().historicalWeeks||[]).map(w=>[C.weekStart(w.weekStart),w]));const usedWeeks=new Set();for(let k=C.addDays(ref.date,1);k<=until;k=C.addDays(k,1)){const ws=C.weekStart(k),h=hist.get(ws),weekEnd=C.weekDays(ws)[6],fullWeek=ws>ref.date&&weekEnd<=until;if(h&&fullWeek){if(!usedWeeks.has(ws)){b+=Number(h.deltaMinutes||0);b-=paidForWeek(ws);usedWeeks.add(ws)}k=weekEnd;continue}if(fullWeek&&weekReadyForBalance(ws)){if(!usedWeeks.has(ws)){b+=weekAccounted(ws)-weeklyObjective(ws);b-=paidForWeek(ws);usedWeeks.add(ws)}k=weekEnd;continue}const day=S().days[k],w=actualWorked(k,day),completed=k<C.dateKey()||(k===C.dateKey()&&!C.openSegment(day)&&w!=null);if(!completed||w==null)continue;b+=accountedMinutes(k)-forecastMinutes(k)}for(const a of(S().balanceAdjustments||[])){const ws=C.weekStart(a.weekStart);if(ws>ref.date&&ws<=until&&!usedWeeks.has(ws))b-=Number(a.minutes||0)}return Math.round(b)}
+  // Une plage sans départ rend la journée incomplète, même après une
+  // première plage terminée ou un jour OFF. Zéro saisi est une durée valide.
+  function needsEntry(k){
+    const day=S().days[k];
+    if(C.openSegment(day))return true;
+    return requiredWorkMinutes(k)>0 && actualWorked(k)==null && !(day?.retainedMinutes>0);
+  }
+  function weekReadyForBalance(ws){
+    return !C.weekDays(ws).some(needsEntry);
+  }
+
+  // Une journée non saisie ne crée aucune dette dans le compteur réel.
+  function dayDelta(k){
+    const minutes=completedMinutes(k);
+    return minutes==null ? 0 : minutes-forecastMinutes(k);
+  }
+  // Traiter chaque semaine entière une fois. Le raccord avec le solde de
+  // départ et la semaine en cours utilisent les seules journées terminées.
+  function balanceFromReference(until){
+    const ref=reference();
+    if(!ref)return null;
+    if(until<=ref.date)return ref.minutes;
+    let balance=ref.minutes;
+    const history=new Map((S().historicalWeeks||[]).map(w=>[C.weekStart(w.weekStart),w]));
+    for(let k=C.addDays(ref.date,1);k<=until;k=C.addDays(k,1)){
+      const ws=C.weekStart(k),end=C.addDays(ws,6);
+      if(k===ws && end<=until && ws<C.weekStart()){
+        const record=history.get(ws);
+        if(record)balance+=Number(record.deltaMinutes||0);
+        else if(weekReadyForBalance(ws))balance+=weekAccounted(ws)-weeklyObjective(ws);
+        k=end;
+      }else balance+=dayDelta(k);
+    }
+    for(const adjustment of S().balanceAdjustments||[]){
+      const ws=C.weekStart(adjustment.weekStart);
+      if(ws>ref.date && ws<=until)balance-=Number(adjustment.minutes||0);
+    }
+    return Math.round(balance);
+  }
   function historicalCarryBefore(ws){const ref=reference();if(!ref)return legacyHistoricalCarryBefore(ws);const dayBefore=C.addDays(ws,-1);return dayBefore<=ref.date?ref.minutes:balanceFromReference(dayBefore)}
-  function currentWeekDelta(k=C.dateKey()){const ws=C.weekStart(k),today=C.dateKey();let delta=0;for(const d of C.weekDays(ws)){if(d>today)continue;const day=S().days[d],open=C.openSegment(day),w=actualWorked(d,day);const completed=d<today||(d===today&&!open&&w!=null);if(!completed)continue;delta+=accountedMinutes(d)-forecastMinutes(d)}return Math.round(delta)}
+  function currentWeekDelta(k=C.dateKey()){
+    const total=C.weekDays(C.weekStart(k)).reduce((sum,date)=>sum+dayDelta(date),0);
+    return Math.round(total);
+  }
   function currentBalance(k=C.dateKey()){const ref=reference();if(ref)return balanceFromReference(k);return legacyHistoricalCarryBefore(C.weekStart(k))+currentWeekDelta(k)}
   function projectedWeekEndBalance(k=C.dateKey()){return currentBalance(k)}
   function annualObjective(y){return C.mondays(y).reduce((n,ws)=>n+weeklyObjective(ws),0)}
-  function annualProjection(y){const today=C.dateKey(),hist=new Map((S().historicalWeeks||[]).map(w=>[w.weekStart,w]));let n=0;for(const ws of C.mondays(y)){const h=hist.get(ws);if(h){n+=Number(h.workedMinutes||0);continue}if(ws===C.weekStart(today)){n+=rollingWeek(ws);continue}if(ws<C.weekStart(today)){n+=weekAccounted(ws);continue}n+=weekForecast(ws)}return Math.round(n)}
-  function projectedClosingAtYear(y){const ref=annualReference(y);if(ref){const today=C.dateKey(),last=C.weekDays(C.mondays(y).at(-1))[6];if(today>last)return balanceFromReference(last);let balance=currentBalance(),current=C.weekStart(today);for(const ws of C.mondays(y))if(ws>=current)balance+=weekForecast(ws)-weeklyObjective(ws);return Math.round(balance)}const opening=openingAtYear(y);return opening==null?null:Math.round(opening+annualProjection(y)-annualObjective(y))}
+  // Contribution en minutes à la projection. Une semaine incomplète
+  // reste sans écart : seul le calcul du total annuel neutralise son objectif.
+  // Les demandes en attente restent visibles dans le planning uniquement.
+  function projectedWeek(ws){
+    const current=C.weekStart();
+    if(ws>current)return weekForecast(ws);
+    if(ws===current)return rollingWeek(ws);
+    const record=(S().historicalWeeks||[]).find(w=>C.weekStart(w.weekStart)===ws);
+    if(record)return Number(record.workedMinutes||0);
+    return weekReadyForBalance(ws) ? weekAccounted(ws) : null;
+  }
+  function annualProjection(y){
+    let total=0;
+    for(const ws of C.mondays(y))total+=projectedWeek(ws)??weeklyObjective(ws);
+    return Math.round(total);
+  }
+  function projectedClosingAtYear(y){
+    const ref=annualReference(y);
+    if(!ref){
+      const opening=openingAtYear(y);
+      return opening==null ? null : Math.round(opening+annualProjection(y)-annualObjective(y));
+    }
+    const weeks=C.mondays(y),last=C.addDays(weeks.at(-1),6);
+    if(C.dateKey()>last)return balanceFromReference(last);
+
+    // Les écarts réels depuis la référence sont déjà dans le solde.
+    // Ne jamais ajouter une deuxième fois la semaine de raccord entière.
+    let balance=currentBalance();
+    const current=C.weekStart();
+    for(const ws of weeks){
+      if(ws>=current && referenceCoverage(ws,ref)==='after'){
+        balance+=weekForecast(ws)-weeklyObjective(ws);
+      }
+    }
+    return Math.round(balance);
+  }
   function openingAtYear(y){const currentYear=Number(C.dateKey().slice(0,4));if(y>currentYear)return projectedClosingAtYear(y-1);const ref=reference(),first=C.firstMonday(y);if(ref&&ref.date>=first)return null;return historicalCarryBefore(first)}
   function annualRealized(y){const today=C.dateKey(),hist=new Map((S().historicalWeeks||[]).map(w=>[w.weekStart,w]));let n=0;for(const ws of C.mondays(y)){if(ws>C.weekStart(today))break;const h=hist.get(ws);if(h)n+=Number(h.workedMinutes||0);else n+=weekAccounted(ws)}return Math.round(n)}
   /**
@@ -115,18 +189,45 @@ window.MH = window.MH || {};
     ws=C.weekStart(ws);
     const current=C.weekStart(C.dateKey());
     if(ws>=current)return{code:ws===current?'current':'future',label:ws===current?'Semaine en cours':'À venir'};
-    const row=historyWeekRows(ws).find(w=>w.weekStart===ws);
-    if(row?.consolidated)return{code:'consolidated',label:'Total consolidé, détail réel à ressaisir'};
-    if(row?.status==='À compléter')return{code:'incomplete',label:'Données réelles incomplètes'};
+    const consolidated=(S().historicalWeeks||[]).some(w=>C.weekStart(w.weekStart)===ws);
+    if(consolidated)return{code:'consolidated',label:'Total consolidé, détail réel à ressaisir'};
     const ref=reference(),days=C.weekDays(ws);
     if(ref&&days[6]<=ref.date)return{code:'reference',label:'Incluse dans le solde de référence'};
     if(ref&&ws===C.weekStart(ref.date)){
-      const missing=days.filter(k=>k>ref.date).some(k=>actualDayState(k).code==='missing');
+      const missing=days.filter(k=>k>ref.date).some(needsEntry);
       return missing?{code:'incomplete',label:'Données réelles incomplètes après le solde de référence'}:{code:'actual',label:'Données réelles complètes après le solde de référence'};
     }
+    if(!weekReadyForBalance(ws))return{code:'incomplete',label:'Données réelles incomplètes'};
     return{code:'actual',label:'Données réelles complètes'};
   }
-  function weekInfo(ws){const codes=new Set(),events=[],hols=[],overrides=[],days=[];let pending=false;for(const k of C.weekDays(ws)){const p=activePlan(k);if(p)codes.add(p.code||p.name);const ex=dayExpectation(k,true);for(const e of ex.events){if(e.automatic){if(!hols.includes(e.comment))hols.push(e.comment)}else{if(!events.includes(e.type))events.push(e.type);if(e.status==='pending')pending=true}}if(cfg().dayOverridesV32?.[k])overrides.push(k);days.push({k,plan:p,expectation:ex})}const principal=principalPlan()?.code||'',forecast=weekForecast(ws,true),current=ws===C.weekStart(),minutes=current?rollingWeek(ws,true):forecast;if(current)for(const d of days)d.actual=completedMinutes(d.k);return{ws,forecast,current,code:codes.size>1?'MIXTE':([...codes][0]||'—'),minutes,events,holidays:hols,overrides,pending,special:codes.size>1||events.length||hols.length||overrides.length||[...codes].some(c=>c!==principal),days}}
+  // Réunir les libellés de la carte et les jours du détail sans modifier les saisies.
+  function weekInfo(ws){
+    const codes=new Set(),events=[],hols=[],overrides=[],days=[];
+    let pending=false;
+    for(const k of C.weekDays(ws)){
+      const plan=activePlan(k);
+      if(plan)codes.add(plan.code||plan.name);
+      const expectation=dayExpectation(k,true);
+      for(const event of expectation.events){
+        if(event.automatic){
+          if(!hols.includes(event.comment))hols.push(event.comment);
+          continue;
+        }
+        const requested=event.status==='pending';
+        const label=requested ? event.type+' (en attente)' : event.type;
+        if(!events.includes(label))events.push(label);
+        if(requested)pending=true;
+      }
+      if(cfg().dayOverridesV32?.[k])overrides.push(k);
+      days.push({k,plan,expectation});
+    }
+    const principal=principalPlan()?.code||'',forecast=weekForecast(ws,true),current=ws===C.weekStart();
+    // Carte Planning : montrer le cumul réel même partiel pour le passé.
+    // Ne pas appeler historyWeekRows ici, qui utilise déjà weekInfo.
+    const minutes=ws<C.weekStart() ? weekAccounted(ws)
+      : current ? rollingWeek(ws,true) : forecast;
+    if(current)for(const d of days)d.actual=completedMinutes(d.k);
+    return{ws,forecast,current,code:codes.size>1?'MIXTE':([...codes][0]||'—'),minutes,events,holidays:hols,overrides,pending,special:codes.size>1||events.length||hols.length||overrides.length||[...codes].some(c=>c!==principal),days}}
   function assignPlanningRange(profileId,start,end,status='validated'){if(!start||!end||end<start)throw new Error('Période invalide');cfg().planningPeriods=Array.isArray(cfg().planningPeriods)?cfg().planningPeriods:[];const principal=principalPlan(),next=[];for(const p of cfg().planningPeriods){if(p.end<start||p.start>end){next.push(p);continue}if(p.start<start)next.push({...p,id:C.uid('per'),end:C.addDays(start,-1)});if(p.end>end)next.push({...p,id:C.uid('per'),start:C.addDays(end,1)})}if(profileId&&profileId!==principal?.id)next.push({id:C.uid('per'),profileId,start,end,status,createdAt:C.dateKey()});next.sort((a,b)=>a.start.localeCompare(b.start));const merged=[];for(const p of next){const prev=merged.at(-1);if(prev&&prev.profileId===p.profileId&&prev.status===p.status&&C.addDays(prev.end,1)===p.start)prev.end=p.end;else merged.push(p)}cfg().planningPeriods=merged;C.save();return merged}
   /**
    * Applique un planning à une semaine et retire uniquement les attributions
@@ -178,5 +279,5 @@ window.MH = window.MH || {};
   function thresholdStatus(balance=currentBalance()){const neg=Math.abs(Number(cfg().balanceAlertNegative||0))*60,pos=Math.abs(Number(cfg().balanceAlertPositive||0))*60;let side='',limit=0;if(neg&&balance<-neg){side='low';limit=-neg}else if(pos&&balance>pos){side='high';limit=pos}if(!side){cfg().balanceAlertTracking=null;C.save();return null}let tr=cfg().balanceAlertTracking;if(!tr||tr.side!==side){tr=cfg().balanceAlertTracking={side,since:C.dateKey()};C.save()}const excess=Math.abs(balance-limit);let deadline='';const val=Number(cfg().balanceReturnDelayValue||0);if(val){if(cfg().balanceReturnDelayUnit==='days')deadline=C.addDays(tr.since,val);else if(cfg().balanceReturnDelayUnit==='weeks')deadline=C.addDays(tr.since,val*7);else{const d=new Date(tr.since+'T12:00:00'),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+val);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));deadline=C.localKey(d)}}if(cfg().contractEnd&&(!deadline||cfg().contractEnd<deadline))deadline=cfg().contractEnd;return{side,limit,excess,since:tr.since,deadline}}
   function departureEstimate(k=C.dateKey()){const day=S().days[k],open=C.openSegment(day),x=dayExpectation(k);if(!day||!open?.start||x.requiredWork<=0)return null;let closedGross=0;for(const s of C.validSegments(day)){if(s===open)continue;const a=C.mins(s.start),b=C.mins(s.end);if(a!=null&&b!=null)closedGross+=(b<a?b+1440:b)-a}const pause=actualPause(k,day),need=Math.max(0,x.requiredWork+pause-closedGross),start=C.mins(open.start);return start==null?null:{time:C.clock(start+need),target:x.requiredWork,pause,remainingWeek:remainingThisWeek(k)}}
   cleanupLegacyPlanningOverrides();
-  MH.domain={NEUTRAL_TYPES,plans,planBy,typeBy,principalPlan,planDays,activePeriod,activePlan,plannedType,baseDay,holidays,holidayFor,storedEventsFor,eventsFor,dayExpectation,actualPause,actualWorked,actualDayState,forecastMinutes,requiredWorkMinutes,accountedMinutes,weekFullyOnLeave,weekForecast,scheduleFor,weeklyObjective,weekAccounted,weekActualWorked,weekReconstruction,replaceConsolidatedWeek,remainingThisWeek,paidForWeek,reference,referenceCoverage,annualReference,balanceFromReference,historicalCarryBefore,currentWeekDelta,currentBalance,projectedWeekEndBalance,openingAtYear,annualObjective,annualProjection,projectedClosingAtYear,annualRealized,historyWeekRows,weekActualState,weekInfo,assignPlanningRange,assignWeekPlanning,cleanupLegacyPlanningOverrides,removePlanningPeriod,saveDayOverride,removeDayOverride,upsertEvent,removeEvent,setEventRange,setWholeWeekEvent,validateEvent,saveDayActual,saveDayType,deleteDayType,createPlanning,planningVersionsAfter,savePlanningVersion,archivePlanning,saveProfile,saveAlerts,thresholdStatus,departureEstimate};
+  MH.domain={NEUTRAL_TYPES,plans,planBy,typeBy,principalPlan,planDays,activePeriod,activePlan,plannedType,baseDay,holidays,holidayFor,storedEventsFor,eventsFor,dayExpectation,actualPause,actualWorked,actualDayState,forecastMinutes,requiredWorkMinutes,accountedMinutes,weekFullyOnLeave,weekForecast,scheduleFor,weeklyObjective,weekAccounted,weekActualWorked,weekReconstruction,replaceConsolidatedWeek,remainingThisWeek,paidForWeek,reference,referenceCoverage,annualReference,balanceFromReference,historicalCarryBefore,currentWeekDelta,currentBalance,projectedWeekEndBalance,openingAtYear,annualObjective,projectedWeek,annualProjection,projectedClosingAtYear,annualRealized,historyWeekRows,weekActualState,weekInfo,assignPlanningRange,assignWeekPlanning,cleanupLegacyPlanningOverrides,removePlanningPeriod,saveDayOverride,removeDayOverride,upsertEvent,removeEvent,setEventRange,setWholeWeekEvent,validateEvent,saveDayActual,saveDayType,deleteDayType,createPlanning,planningVersionsAfter,savePlanningVersion,archivePlanning,saveProfile,saveAlerts,thresholdStatus,departureEstimate};
 })(window.MH);

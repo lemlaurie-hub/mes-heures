@@ -386,3 +386,12 @@ Après chaque publication, mettre à jour cette section si les identifiants de c
 Laurie autorise Léon à créer, modifier, committer et pousser `README_LEON.md` sans demander un accord explicite supplémentaire lorsque cela sert uniquement à conserver une nouvelle règle, décision, contrainte, anomalie ou information de passation liée à **Mes heures**.
 
 Cette autorisation ne vaut pas automatiquement pour des modifications fonctionnelles ou architecturales de l’application sans rapport nécessaire avec la mise à jour documentaire.
+
+
+## 17 décembre 2026 — V72
+
+La carte d’une semaine terminée affiche le réel ou le total consolidé. Une semaine incomplète conserve son cumul provisoire sans écart définitif. Les plages ouvertes ne valident pas la semaine. Le solde ignore les jours sans pointage et la projection neutralise les semaines passées incomplètes. Le report exclut la semaine de raccord déjà prise en compte. Les demandes en attente sont identifiées dans les exports.
+
+Dans l’éditeur, confirmer les suggestions pour les convertir en heures réelles. Une remarque seule ne valide aucun horaire proposé. Les chevauchements sont refusés avant sauvegarde. Aucun ancien pointage n’est réécrit automatiquement.
+
+Quatre avis favorables sur les sources 8c058bde (sha256sum *.js index.html tests/*.js | sha256sum). Développement et tests de l’éditeur, contrôle du raccord et du cache, tests Node et Chromium S49 à S51, relecture pédagogique du parcours carte et détail. Sous Chromium, 38 h prévues et 50 h effectuées donnent 50 h sur les deux vues. Données fictives uniquement. Relancer node tests/regressions.js et node tests/editor.js. Vérification sur téléphone physique et restauration à faire.

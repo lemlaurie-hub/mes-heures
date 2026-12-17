@@ -100,13 +100,17 @@ window.MH = window.MH || {};
     const m=editModel(k);close();
     const esc=C.escapeHtml,attr=C.escapeAttr;
     const visibleSegments=m.segments.length?m.segments:[{}];
-    document.body.insertAdjacentHTML('beforeend',`<dialog id="actualDialog" class="app-modal"><div class="row"><h2>${m.stored?'Modifier':'Ajouter'} une journée</h2><button type="button" class="ghost" data-actual-action="close">Fermer</button></div><div class="field"><label>Date</label><input id="actualDate" type="date" value="${k}"></div><div class="field"><label>Journée type prévue ce jour</label><select id="actualDayType">${(S().config.dayTypes||[]).map(t=>`<option value="${attr(t.id)}" ${t.id===m.dayTypeId?'selected':''}>${esc(t.code)} · ${esc(t.name)}</option>`).join('')}</select><p class="muted compact">Cette attribution ne change que cette date.</p></div><div class="field"><label>Événement pour cette journée</label><select id="actualEventType" data-original="${attr(m.eventType)}"><option value="">Aucun</option>${EVENT_TYPES.map(type=>`<option value="${attr(type)}" ${type===m.eventType?'selected':''}>${esc(type)}</option>`).join('')}</select><p class="muted compact">Depuis cet écran, l’événement concerne uniquement cette date.</p></div><p class="muted compact">${m.future?'Les horaires ci-dessous sont le prévu ; ils ne seront pas enregistrés comme du travail réel avant la date.':'Le planning prévu sert de base.'} Les valeurs déjà pointées le remplacent uniquement là où elles existent.</p><div id="actualSegments" class="segment-editor" ${m.future?'data-readonly="true"':''}>${visibleSegments.map(segmentLine).join('')}</div>${m.future?'':'<button type="button" class="ghost add-segment" data-actual-action="add-segment">+ Ajouter une plage</button>'}<p class="muted compact">Si la fin est après minuit, saisis simplement l’heure du lendemain : 00:20 après 09:31 sera compté comme 00:20 (+1 jour).</p><div class="field"><label>Pause non travaillée (minutes)</label><input id="actualPause" ${m.future?'disabled':''} type="number" min="0" step="5" value="${m.pause}" data-inherited="${m.pause}"></div><div class="field"><label>Remarque</label><textarea id="actualNote" ${m.future?'disabled':''}>${esc(m.note)}</textarea></div><div class="actions"><button type="button" data-actual-action="save">Enregistrer cette journée</button></div></dialog>`);
+    document.body.insertAdjacentHTML('beforeend',`<dialog id="actualDialog" class="app-modal"><div class="row"><h2>${m.stored?'Modifier':'Ajouter'} une journée</h2><button type="button" class="ghost" data-actual-action="close">Fermer</button></div><div class="field"><label>Date</label><input id="actualDate" type="date" value="${k}"></div><div class="field"><label>Journée type prévue ce jour</label><select id="actualDayType">${(S().config.dayTypes||[]).map(t=>`<option value="${attr(t.id)}" ${t.id===m.dayTypeId?'selected':''}>${esc(t.code)} · ${esc(t.name)}</option>`).join('')}</select><p class="muted compact">Cette attribution ne change que cette date.</p></div><div class="field"><label>Événement pour cette journée</label><select id="actualEventType" data-original="${attr(m.eventType)}"><option value="">Aucun</option>${EVENT_TYPES.map(type=>`<option value="${attr(type)}" ${type===m.eventType?'selected':''}>${esc(type)}</option>`).join('')}</select><p class="muted compact">Depuis cet écran, l’événement concerne uniquement cette date.</p></div><p class="muted compact">${m.future?'Les horaires ci-dessous sont le prévu ; ils ne seront pas enregistrés comme du travail réel avant la date.':'Le planning prévu sert de base.'} Les valeurs déjà pointées le remplacent uniquement là où elles existent.</p><div id="actualSegments" class="segment-editor" ${m.future?'data-readonly="true"':''}>${visibleSegments.map(segmentLine).join('')}</div>${m.future?'':'<button type="button" class="ghost add-segment" data-actual-action="add-segment">+ Ajouter une plage</button>'}<p class="muted compact">Si la fin est après minuit, saisis simplement l’heure du lendemain : 00:20 après 09:31 sera compté comme 00:20 (+1 jour).</p><div class="field"><label>Pause non travaillée (minutes)</label><input id="actualPause" ${m.future?'disabled':''} type="number" min="0" step="5" value="${m.pause}" data-inherited="${m.pause}"></div><div class="field"><label>Remarque</label><textarea id="actualNote" ${m.future?'disabled':''}>${esc(m.note)}</textarea></div>${m.future?'':'<label><input type="checkbox" id="actualAcceptPlan"> Valider aussi les horaires proposés par le planning comme heures réelles</label><p class="muted">Sans cette case, seuls les horaires déjà pointés ou saisis manuellement seront enregistrés.</p>'}<div class="actions"><button type="button" data-actual-action="save">Enregistrer cette journée</button></div></dialog>`);
     // La provenance appartient au formulaire. Même une heure pointée
     // identique au planning doit survivre au changement de type.
     const real=C.validSegments(m.stored);
     document.querySelectorAll('#actualSegments .segment-line').forEach((line,i)=>{
       for(const field of ['start','end']){
-        if(!real[i]?.[field])line.querySelector('.actual-'+field).dataset.suggested='true';
+        const input=line.querySelector('.actual-'+field);
+        if(!real[i]?.[field]){
+          input.dataset.suggested='true';
+          input.title='Horaire proposé par le planning';
+        }else if(field==='start')input.dataset.label=real[i].label||'';
       }
     });
     document.querySelector('#actualPause').dataset.followType=String(!m.pauseExplicit);
@@ -116,14 +120,38 @@ window.MH = window.MH || {};
 
   /**
    * Enregistre la journée réelle en une seule opération métier.
-   * Si la pause est identique au planning, elle reste marquée « héritée » ;
-   * sinon elle devient une exception explicite et ne sera plus resynchronisée.
+   * Une pause saisie reste explicite même si elle égale celle du planning.
+   * Les horaires suggérés nécessitent une confirmation avant enregistrement.
    */
   function save(){
     const k=document.querySelector('#actualDate').value;
     const starts=[...document.querySelectorAll('#actualDialog .actual-start')];
     const ends=[...document.querySelectorAll('#actualDialog .actual-end')];
-    const segments=starts.map((x,i)=>({start:x.value,end:ends[i].value||null,label:''})).filter(x=>x.start);
+    const accept=document.querySelector('#actualAcceptPlan')?.checked;
+    const value=input=>!accept&&input.dataset.suggested==='true'?'':input.value;
+    const segments=[];
+    const warn=message=>{
+      const dialog=document.querySelector('#actualDialog');
+      if(!dialog.querySelector)return;
+      let error=dialog.querySelector('[role="alert"]');
+      if(!error){
+        error=document.createElement('p');
+        error.setAttribute('role','alert');
+        dialog.querySelector('.actions').before(error);
+      }
+      error.textContent=message;
+    };
+    // Vérifier avant toute mutation du planning ou des événements.
+    let previousEnd=0;
+    for(let i=0;k<=C.dateKey()&&i<starts.length;i++){
+      const start=value(starts[i]),end=value(ends[i])||null;
+      if(!start&&!end)continue;
+      if(!start)return warn('Saisis un début ou valide les horaires proposés.');
+      const a=C.mins(start),b=C.mins(end);
+      if(a===null||a<previousEnd||a===b)return warn('Vérifie les plages : elles doivent être dans l’ordre, sans chevauchement ni durée nulle. Seule la dernière peut rester ouverte.');
+      previousEnd=end?(b<a?b+1440:b):Infinity;
+      segments.push({start,end,label:starts[i].dataset.label||''});
+    }
     const selectedType=document.querySelector('#actualDayType')?.value||'',override=S().config.dayOverridesV32?.[k],plannedId=D.plannedType(k)?.id||'',currentType=override?.dayTypeId||plannedId;
     if(selectedType&&selectedType!==currentType){if(selectedType===plannedId)D.removeDayOverride(k);else D.saveDayOverride(k,{dayTypeId:selectedType,part:'full',boundary:''})}
     const eventSelect=document.querySelector('#actualEventType'),selectedEvent=eventSelect?.value||'';
@@ -165,17 +193,20 @@ window.MH = window.MH || {};
         const type=D.typeBy(e.target.value),pause=document.querySelector('#actualPause');
         if(pause.dataset.followType==='true')pause.value=Math.max(0,Number(type?.pause)||0);
         const lines=document.querySelectorAll('#actualSegments .segment-line');
-        if(lines.length!==1)return;
-        for(const field of ['start','end']){
-          const input=lines[0].querySelector('.actual-'+field);
-          if(input.dataset.suggested==='true')input.value=type?.[field]||'';
+        const accept=document.querySelector('#actualAcceptPlan');
+        if(accept)accept.checked=false;
+        for(const line of lines){
+          for(const field of ['start','end']){
+            const input=line.querySelector('.actual-'+field);
+            if(input.dataset.suggested==='true')input.value=type?.[field]||'';
+          }
         }
       }
     },true);
     document.addEventListener('input',e=>{
       if(!e.target.closest('#actualDialog'))return;
       if(e.target.id==='actualPause')e.target.dataset.followType='false';
-      if(e.target.matches('.actual-start,.actual-end'))delete e.target.dataset.suggested;
+      if(e.target.matches('.actual-start,.actual-end')){delete e.target.dataset.suggested;e.target.title=''}
     },true);
   }
 
