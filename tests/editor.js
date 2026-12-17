@@ -13,9 +13,12 @@ function editor(day){
   const m=mh.actualDay.editModel(k);
   function add(start='',end=''){
     const inputs={'.actual-start':{value:start,dataset:{}},'.actual-end':{value:end,dataset:{}}};
-    lines.push({querySelector:id=>inputs[id]});
+    inputs.strong={};
+    for(const input of Object.values(inputs))input.setAttribute=(key,val)=>input[key]=val;
+    const line={querySelector:id=>inputs[id],remove:()=>lines.splice(lines.indexOf(line),1)};
+    lines.push(line);
   }
-  for(const s of m.segments)add(s.start,s.end);
+  for(const s of m.segments)add(s.start,s.end||'');
   for(const [id,value] of Object.entries({actualDate:k,actualPause:m.pause,actualNote:'Réunion',actualEventType:'',actualDayType:m.dayTypeId})){
     fields['#'+id]={id,value,dataset:{},closest:()=>true};
   }
@@ -29,7 +32,24 @@ function editor(day){
   });
   vm.runInContext(actualDaySource,ctx);
   mh.actualDay.open(k);
-  return {state:mh.core.state,fields,lines,add,
+  let message='';
+  mh.ui={toast:text=>message=text};
+  return {state:mh.core.state,fields,lines,add,message:()=>message,
+    start(value){
+      const target=lines[0].querySelector('.actual-start');
+      Object.assign(target,{value,matches:id=>id.includes('.actual-start'),closest:()=>lines[0]});
+      events.input({target});
+    },
+    normal(){
+      const target=fields['#actualDayType'];
+      target.value='normal';
+      events.change({target});
+    },
+    remove(index,confirm){
+      ctx.confirm=()=>confirm;
+      const button={dataset:{actualAction:'remove-segment'},closest:()=>lines[index]};
+      events.click({target:{closest:()=>button},preventDefault(){},stopImmediatePropagation(){}});
+    },
     off(){const target=fields['#actualDayType'];target.value='repos';events.change({target})},
     save(){events.click({target:{closest:()=>({dataset:{actualAction:'save'}})},preventDefault(){},stopImmediatePropagation(){}})}
   };
@@ -64,5 +84,32 @@ for(const end of ['12:00',null,'00:20']){
   const e=editor(completeDay('09:00',end));e.add('11:00','13:00');e.off();
   const before=JSON.stringify(e.state);e.save();
   assert.equal(JSON.stringify(e.state),before);
+}
+{
+  const fresh=editor();
+  fresh.start('08:45');fresh.off();fresh.normal();
+  assert.equal(fresh.lines[0].querySelector('.actual-end').value,'');
+  fresh.save();
+  const e=editor(fresh.state.days[k]);
+  e.off();e.normal();
+  assert.equal(e.lines[0].querySelector('.actual-end').value,'');
+  e.off();e.save();
+  assert.equal(e.state.days[k].segments[0].end,null);
+  assert.match(e.message(),/08:45 – en cours/);
+}
+{
+  const e=editor(completeDay('09:00','12:00'));
+  e.add('13:00','14:00');
+  e.remove(0,false);
+  assert.equal(e.lines.length,2);
+  e.remove(0,true);
+  assert.equal(e.lines[0].querySelector('strong').textContent,'Plage 1');
+  assert.equal(e.lines[0].querySelector('.actual-start').value,'13:00');
+  e.remove(0,true);
+  assert.equal(e.lines.length,0);
+  assert.equal(e.state.days[k].segments.length,1);
+  e.save();
+  assert.equal(e.state.days[k].segments.length,0);
+  assert.match(e.message(),/aucun pointage/);
 }
 console.log('Éditeur Mes heures : OK');

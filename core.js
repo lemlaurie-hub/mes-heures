@@ -43,6 +43,19 @@ window.MH = window.MH || {};
     return{visible:monthStarts(currentMonth,6),previous:monthStarts(`${y}-01-01`,monthIndex)};
   }
   function validSegments(day){return Array.isArray(day?.segments)?day.segments.filter(s=>s&&s.start):[]}
+  // Vérifier une proposition complète avant d'écrire. Une fin après minuit
+  // appartient au lendemain. Une plage ouverte doit être la dernière.
+  function segmentError(segments){
+    let previousEnd=0;
+    for(const segment of segments){
+      const start=mins(segment.start),end=mins(segment.end);
+      if(start==null || start<previousEnd || start===end){
+        return 'Vérifie les plages : elles doivent être dans l’ordre, sans chevauchement ni durée nulle. Seule la dernière peut rester ouverte.';
+      }
+      previousEnd=end==null ? Infinity : end<start ? end+1440 : end;
+    }
+    return '';
+  }
   function openSegment(day){const ss=validSegments(day);return ss.length&&!ss.at(-1).end?ss.at(-1):null}
   function pauseFor(day){return Math.max(0,Number(day?.pauseMinutes??0)||0)}
   function worked(day,pauseMinutes=pauseFor(day)){
@@ -113,5 +126,5 @@ window.MH = window.MH || {};
   function save(){localStorage.setItem(KEY,JSON.stringify(state))}
   function replaceState(next){state=migrate(next);save();return state}
   function dayObj(k=dateKey()){return state.days[k]||(state.days[k]={segments:[],pauseMinutes:Number(state.config.pause||0),note:'',status:'open',source:'live'})}
-  MH.core={KEY,SYSTEM_OFF_ID,DAY,DEFAULT_SCHEDULE,clone,uid,localKey,dateKey,hhmm,mins,clock,fmtMinutes,fmtPlainMinutes,escapeHtml,escapeAttr,addDays,frenchDate,shortDate,weekStart,weekDays,firstMonday,mondays,weekNumber,rangeDates,monthBounds,monthStarts,mondaysInMonth,planningMonthWindow,validSegments,openSegment,pauseFor,worked,ensureSegments,segmentText,dayObj,save,replaceState,get state(){return state}};
+  MH.core={KEY,SYSTEM_OFF_ID,DAY,DEFAULT_SCHEDULE,clone,uid,localKey,dateKey,hhmm,mins,clock,fmtMinutes,fmtPlainMinutes,escapeHtml,escapeAttr,addDays,frenchDate,shortDate,weekStart,weekDays,firstMonday,mondays,weekNumber,rangeDates,monthBounds,monthStarts,mondaysInMonth,planningMonthWindow,validSegments,segmentError,openSegment,pauseFor,worked,ensureSegments,segmentText,dayObj,save,replaceState,get state(){return state}};
 })(window.MH);

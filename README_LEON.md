@@ -395,3 +395,12 @@ La carte d’une semaine terminée affiche le réel ou le total consolidé. Une 
 Dans l’éditeur, confirmer les suggestions pour les convertir en heures réelles. Une remarque seule ne valide aucun horaire proposé. Les chevauchements sont refusés avant sauvegarde. Aucun ancien pointage n’est réécrit automatiquement.
 
 Quatre avis favorables sur les sources 8c058bde (sha256sum *.js index.html tests/*.js | sha256sum). Développement et tests de l’éditeur, contrôle du raccord et du cache, tests Node et Chromium S49 à S51, relecture pédagogique du parcours carte et détail. Sous Chromium, 38 h prévues et 50 h effectuées donnent 50 h sur les deux vues. Données fictives uniquement. Relancer node tests/regressions.js et node tests/editor.js. Vérification sur téléphone physique et restauration à faire.
+
+
+## 17 décembre 2026 — V73
+
+Depuis Aujourd’hui, « Modifier les plages » donne accès au retrait de chaque ligne. Confirmer le retrait puis enregistrer la journée. Les lignes restantes sont renumérotées. Une arrivée sans départ reste ouverte après un changement de type et après réouverture. Le formulaire de pointage accepte la touche Entrée. Les boutons et l’éditeur appellent core.segmentError avant d’inscrire les horaires. Des plages déjà incompatibles demandent une correction manuelle, sans suppression automatique.
+
+La version exécutée figure dans l’en-tête et dans Réglages. Pour une nouvelle livraison, mettre à jour VERSION et RELEASE dans ui.js, les références de index.html et le cache dans sw.js. La vérification manuelle consulte la page en ligne sans le cache applicatif.
+
+Contrôles sur données fictives avec node tests/regressions.js, node tests/editor.js et node tests/pointage.cjs (Playwright et Chromium, chemin facultatif CHROMIUM_PATH). Sept scénarios de pointage validés dont la correction d’un chevauchement avec arrivée à 08:45, pause de 30 min et départ indicatif à 18:15. Vérifications complémentaires sous Chromium du passage V72 vers V73, du mode hors ligne, des semaines 49 à 51 et des exports CSV et PDF. Revue de l’éditeur, du contrôle des plages, du cache et du parcours utilisateur. Aucun essai sur téléphone physique.
