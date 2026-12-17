@@ -2,6 +2,13 @@
 
 Lire aussi [la passation](README_LEON.md), notamment les règles de calcul et les anomalies du chapitre 12.
 
+## 17 décembre 2026 — Reprise Work → Codex
+
+- **Priorité : semaine passée.** Un retour terrain de semaine 49 montre un total différent entre la carte Planning et le détail réel. Reproduire sur données fictives avec un prévu différent du réel, et vérifier aussi le message rouge « à compléter » avec semaine complète puis incomplète. Ne pas présumer du diagnostic : contrôler carte, détail, Historique, projection annuelle, report N+1 et exports ; établir si l’écart est visuel ou affecte les compteurs. Un test Codex de projection à +1 h a réussi, sans trancher ce cas.
+- **Règle validée :** semaine terminée complète = réel (ou total consolidé si applicable) ; semaine en cours = réel terminé + prévu restant, prévu comparatif si utile ; semaine future = prévu seulement. Une plage ouverte n’est pas un pointage terminé ; distinguer un zéro validé d’une saisie absente. Ne pas inventer d’écart définitif pour une semaine incomplète.
+- **Régressions à reprendre sur V71 :** OFF non pointé avec une deuxième plage vide (aucune heure fictive), vrai travail sur OFF préservé, remarque seule sans fermeture d’une plage ouverte, pause explicite préservée au changement de type, pause et remarque enregistrées ensemble, modification du prévu futur sans pointage. Contrôler aussi les jours anciens manquants et les événements en attente entre les vues. Voir [les quatre avis V71](qualite/revues/v71.md) ; le testeur a validé sa suite, pas la livraison complète.
+- **Avant un futur feu vert de livraison :** exécuter des scénarios passé/présent/futur et tester l’interface dans un navigateur avec données fictives ; dire séparément ce qui a été testé en code, en navigateur et sur téléphone. Consigner développeur, contrôleur, testeur et pédagogue sur la même révision, avec résultats et limites. Pas de modification du code, de publication ou de retouche des données existantes sur la seule base de cette passation.
+
 ## Suivi des décisions
 
 - [x] Conserver la semaine rattachée au lundi et distinguer le prévu, le réel et le solde de départ.
