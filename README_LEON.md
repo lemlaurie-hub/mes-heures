@@ -6,7 +6,7 @@ Il ne remplace pas la lecture du code actuel : **le dépôt reste la source de v
 
 ## Reprise du 17 décembre 2026 : Work → Codex
 
-Lire en premier la [feuille de route](ROADMAP.md#17-décembre-2026--reprise-work--codex) et la [revue rétrospective V71](qualite/revues/v71.md). Base applicative de référence au moment de la passation : `main`, V71, commit `5fb871502ce8dd508a7d05f047a5bff7f183e0bf`. Ne pas prendre une ancienne branche de contrôle V70 comme base de correction. La V71 est sur main, mais la revue d’ensemble est défavorable ; un test réussi ne clôt pas les cas qu’il ne couvre pas. Aucun feu vert pour coder la V72 ni pour publier : cette passation est documentaire. Ne pas modifier les données historiques des utilisatrices.
+Lire la [feuille de route](ROADMAP.md#17-décembre-2026--reprise-work--codex). **Base actuelle : V73 sur `main`, commit `e63d230f948530564297686b227d0af1ab5b6df3`**, publiée après validation. La [revue rétrospective V71](qualite/revues/v71.md) est une trace historique, pas l’état courant. Ne pas repartir d’une branche ancienne. Aucun changement de code ni retouche des données existantes par cette passation.
 
 ## 1. Méthode de travail
 
